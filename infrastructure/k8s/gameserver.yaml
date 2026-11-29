@@ -1,0 +1,44 @@
+# One Agones GameServer running Agones' own example server (Module 2b).
+#
+# The example image rather than ours because a GameServer has to report in:
+# it calls SDK.Ready() once it can take players and pings SDK.Health() every
+# few seconds, or Agones marks it Unhealthy and deletes it. The Unity build
+# does neither yet; simple-game-server does both, so the lifecycle can be
+# learned before the game changes.
+#
+# Talk to it with `nc -u 10.0.0.55 <PORT from kubectl get gs>`: it echoes
+# "ACK: <text>", and EXIT ends it - after which Agones moves it to Shutdown
+# and deletes it, rather than restarting it in place as a Pod would (1b).
+apiVersion: agones.dev/v1
+kind: GameServer
+metadata:
+  name: simple-gs
+spec:
+  ports:
+  - name: default
+    # Agones picks a free port on the node from its range (7000-8000 by
+    # default) and maps it to containerPort. Every GameServer gets its own,
+    # which is how a whole match reaches the same server - where a Service
+    # sent each player to a random Pod (1d).
+    portPolicy: Dynamic
+    containerPort: 7654
+    protocol: UDP
+  # A Pod template, the same shape as a Deployment's. Agones adds a second
+  # container to the Pod it creates from this: the SDK server sidecar, which
+  # the game process talks to on localhost.
+  template:
+    spec:
+      containers:
+      - name: simple-game-server
+        # Pinned to the example version Agones 1.62.0 ships with.
+        image: us-docker.pkg.dev/agones-images/examples/simple-game-server:0.44
+        # No AppArmor override, unlike the Unity server: that crash came from
+        # Mono's garbage collector signalling its own threads. This is Go,
+        # which runs fine here (CoreDNS is Go too).
+        resources:
+          requests:
+            memory: 64Mi
+            cpu: 20m
+          limits:
+            memory: 64Mi
+            cpu: 20m
