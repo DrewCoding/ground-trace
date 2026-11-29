@@ -1,0 +1,29 @@
+apiVersion: agones.dev/v1
+kind: Fleet
+metadata:
+  name: ground-trace
+spec:
+  replicas: 2
+  template:
+    spec:
+      ports:
+      - name: default
+        portPolicy: Dynamic
+        containerPort: 7777
+        protocol: UDP
+      health:
+        initialDelaySeconds: 30
+      template:
+        spec:
+          containers:
+          - name: game-server
+            image: game-server:dev2
+            imagePullPolicy: Never
+            env:
+            - name: ORCHESTRATOR
+              value: "agones"
+            - name: EMPTY_SHUTDOWN_SECONDS
+              value: "60"
+            securityContext:
+              appArmorProfile:
+                type: Unconfined

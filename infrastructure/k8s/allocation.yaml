@@ -1,4 +1,4 @@
-# Claim one Ready server from simple-fleet, by hand (Module 2c). This is the
+# Claim one Ready server from the ground-trace Fleet, by hand (Module 2c). This is the
 # request mm/backends/agones.py sends to the allocator's REST endpoint in
 # provision(), with the same selector.
 #
@@ -17,4 +17,4 @@ spec:
   selectors:
   - matchLabels:
       # Agones labels every GameServer with the Fleet it belongs to.
-      agones.dev/fleet: simple-fleet
+      agones.dev/fleet: ground-trace
