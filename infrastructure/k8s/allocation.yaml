@@ -1,0 +1,20 @@
+# Claim one Ready server from simple-fleet, by hand (Module 2c). This is the
+# request mm/backends/agones.py sends to the allocator's REST endpoint in
+# provision(), with the same selector.
+#
+# Use `kubectl create -f allocation.yaml -o yaml`, never apply. An allocation
+# is an action, not a stored object: each create claims another server, and
+# nothing is left behind to update - apply's whole job is to compare with what
+# exists and change it.
+#
+# The answer is in status: state Allocated with the server's name, address and
+# port, or state UnAllocated when no server is Ready. The REST allocator
+# reports UnAllocated as HTTP 429, which provision() treats as "no server
+# right now" and returns None.
+apiVersion: allocation.agones.dev/v1
+kind: GameServerAllocation
+spec:
+  selectors:
+  - matchLabels:
+      # Agones labels every GameServer with the Fleet it belongs to.
+      agones.dev/fleet: simple-fleet

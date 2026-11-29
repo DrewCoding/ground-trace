@@ -1,0 +1,41 @@
+# A warm pool of example game servers (Module 2c).
+#
+# A Fleet is to GameServers what a Deployment is to Pods: a template and a
+# replica count, with a GameServerSet in the middle the way a ReplicaSet sits
+# under a Deployment. The difference is what it knows. A Deployment can't tell
+# a busy Pod from an idle one; a Fleet never removes an Allocated server when
+# it scales down, and replaces a server that shuts down with a fresh one
+# instead of restarting it in place.
+apiVersion: agones.dev/v1
+kind: Fleet
+metadata:
+  name: simple-fleet
+spec:
+  # Ready servers waiting to be allocated. Allocated ones count toward this
+  # too, so after one allocation the Fleet doesn't add a server to replace it -
+  # it adds one only once the allocated server shuts down.
+  replicas: 2
+  # A GameServer template - its spec is gameserver.yaml's spec, unchanged.
+  template:
+    spec:
+      ports:
+      - name: default
+        # Each server gets its own port on the node, from 7000-8000. The
+        # allocator hands that exact address:port to the matchmaker, so a
+        # whole match reaches the same server.
+        portPolicy: Dynamic
+        containerPort: 7654
+        protocol: UDP
+      template:
+        spec:
+          containers:
+          - name: simple-game-server
+            # Pinned to the example version Agones 1.62.0 ships with.
+            image: us-docker.pkg.dev/agones-images/examples/simple-game-server:0.44
+            resources:
+              requests:
+                memory: 64Mi
+                cpu: 20m
+              limits:
+                memory: 64Mi
+                cpu: 20m
