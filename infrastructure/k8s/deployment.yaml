@@ -1,0 +1,49 @@
+# Two game servers kept alive by a Deployment. A learning step (Module 1c),
+# not how servers will really run: a Deployment can't tell a server with
+# players on it from an idle one, so scaling down can end a live match. Agones'
+# Fleet replaces this in Module 2.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: game-server
+spec:
+  replicas: 2
+  # How the Deployment finds the Pods it owns. It must match the template's
+  # labels below - the API server rejects the Deployment if it doesn't, since
+  # it would create Pods it could never count.
+  selector:
+    matchLabels:
+      app: game-server
+  template:
+    metadata:
+      labels:
+        app: game-server
+    spec:
+      # No restartPolicy: a Deployment only accepts Always. It exists to keep
+      # Pods running, so "let it stay stopped" isn't something it can express.
+      containers:
+      - name: game-server
+        image: game-server:dev1
+        # The image is imported into k3s by hand and exists nowhere else.
+        # Never turns a missed import into an obvious ErrImageNeverPull rather
+        # than a failed pull from Docker Hub.
+        imagePullPolicy: Never
+        ports:
+        - containerPort: 7777
+          protocol: UDP
+        env:
+        # The server quits after 60s with nobody connected, and Always then
+        # restarts it into CrashLoopBackOff. An hour keeps it up for the
+        # exercise. Quoted because env values must be strings: a bare 3600
+        # is a YAML number, and the API server rejects it.
+        - name: EMPTY_SHUTDOWN_SECONDS
+          value: "3600"
+        # Without this the server exits 139 within a second of starting.
+        # Mono's garbage collector pauses its own threads with SIGPWR, and on
+        # this k3s/Ubuntu 26.04 host AppArmor denies it (kernel log:
+        # apparmor="DENIED" operation="signal" signal=pwr) - "pthread_kill
+        # failed at suspend" in Unity's log. Local only: EKS nodes don't run
+        # AppArmor.
+        securityContext:
+          appArmorProfile:
+            type: Unconfined
