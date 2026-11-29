@@ -1,0 +1,24 @@
+# One stable address in front of the Deployment's game servers (Module 1d).
+# Pod IPs are cluster-internal and change with every replacement; NodePort
+# opens 30777 on the node itself (10.0.0.55), so a client on the LAN can
+# connect.
+#
+# The catch, and why this isn't the real design: a Service load-balances.
+# Each new client is sent to whichever Pod it picks, so two players can land
+# on two different servers - fine for interchangeable web backends, wrong for
+# a match. Agones gives every GameServer its own port instead.
+apiVersion: v1
+kind: Service
+metadata:
+  name: game-server
+spec:
+  type: NodePort
+  # A plain map, not matchLabels as in a Deployment: every Pod carrying these
+  # labels receives traffic, whoever created it.
+  selector:
+    app: game-server
+  ports:
+  - protocol: UDP          # the default is TCP, which the game doesn't speak
+    port: 7777             # the Service's own port, inside the cluster
+    targetPort: 7777       # the container's port
+    nodePort: 30777        # on the node; must be within 30000-32767
