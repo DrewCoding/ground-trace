@@ -54,9 +54,21 @@ variable "game_server_memory"{
     default = 1024
 }
 
+# Which build Fargate runs. Deploying a new server build is: push it under a
+# new tag (scripts/push-image.sh), then change this and merge - so the running
+# build is always a reviewed line in git, never whatever "latest" pointed at
+# when a task happened to start. Rolling back is reverting that commit.
+#
+# dev2 is the Agones-aware build; without ORCHESTRATOR=agones (which Fargate
+# never sets) it behaves exactly like the server before it.
 variable "game_server_image_tag"{
     type = string
-    default = "latest"
+    default = "dev2"
+
+    validation {
+        condition     = var.game_server_image_tag != "latest" && var.game_server_image_tag != ""
+        error_message = "Pin a specific pushed tag - \"latest\" names a different build after every push."
+    }
 }
 
 variable "matchmaker_api_key"{
