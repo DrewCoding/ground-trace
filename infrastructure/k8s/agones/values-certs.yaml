@@ -1,6 +1,10 @@
-# Agones' webhook certificate, pinned instead of generated - layered on top
-# of the per-cluster values file (values-local.yaml now, values-eks.yaml in
-# Module 7) by the Argo CD Application.
+# Agones' certificates on every cluster - the webhook certificate pinned,
+# and the allocator's left to hand-made Secrets - layered on top of the
+# per-cluster file (values-local.yaml, values-eks.yaml) by the Argo CD
+# Applications. Nothing here differs between clusters; only which server
+# certificate goes into allocator-tls does.
+#
+# --- The webhook certificate ---
 #
 # Left to itself the chart invents a new certificate every time it renders:
 # into the agones-cert Secret, which the controller loads only at startup,
@@ -52,3 +56,31 @@ agones:
     # the same reason: nothing here may change from one render to the next.
     generateTLS: false
     disableSecret: true
+
+  # --- The allocator's certificates ---
+  allocator:
+    # Ours, not the chart's. The one it generates names no host - no subject,
+    # no SAN - so the matchmaker's TLS client (Python's ssl, with hostname
+    # checking and strict X.509 left on) rejects it. Ours are signed by the CA
+    # in ~/.ground-trace/allocator/, which agones.py pins. Per cluster, the
+    # server certificate names the address the matchmaker dials:
+    #   k3s  server.crt      IP 10.0.0.55 and the in-cluster Service names
+    #   EKS  server-eks.crt  *.us-west-1.compute.amazonaws.com - any node's
+    #                        public DNS name, so one certificate serves every
+    #                        session's new node. Safe as a wildcard because
+    #                        only certificates from our CA are trusted at all.
+    generateTLS: false
+    # The client allowlist is ours too: only the matchmaker's certificate.
+    generateClientTLS: false
+    # So the chart creates none of the three Secrets, and they're made by hand
+    # before Agones is installed - private keys never belong in a values file,
+    # since everything in one gets deployed and stored:
+    #
+    #   allocator-tls        tls.crt, tls.key  <- server.crt, server.key (k3s)
+    #                                             server-eks.crt/.key   (EKS)
+    #   allocator-tls-ca     tls-ca.crt        <- ca.crt
+    #   allocator-client-ca  client-ca.crt     <- client.crt
+    #
+    # Every key in allocator-client-ca must end in .crt. Anything else is
+    # skipped without a word, and then every client is refused.
+    disableSecretCreation: true

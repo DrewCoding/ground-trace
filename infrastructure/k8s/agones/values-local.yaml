@@ -1,9 +1,7 @@
 # Agones on the local k3s cluster. Only what differs from the chart's
 # defaults - `helm show values agones/agones --version 1.62.0` lists them all.
-#
-#   helm upgrade --install agones agones/agones --version 1.62.0 \
-#     -n agones-system --create-namespace \
-#     -f infrastructure/k8s/agones/values-local.yaml
+# Layered under values-certs.yaml (the certificates, shared with EKS) by the
+# Argo CD Application in argocd/apps/agones.yaml.
 agones:
   ping:
     # Measures player latency to pick between regions. There is one.
@@ -26,28 +24,8 @@ agones:
     replicas: 1
   extensions:
     replicas: 1
-
   allocator:
     replicas: 1
-
-    # Our certificates, not the chart's. The one it generates names no host -
-    # no subject, no SAN - so the matchmaker's TLS client (Python's ssl, with
-    # hostname checking and strict X.509 left on) rejects it. Ours is signed
-    # by the CA in ~/.ground-trace/allocator/ and names IP 10.0.0.55 plus the
-    # in-cluster Service names; agones.py pins that CA.
-    generateTLS: false
-    # The client allowlist is ours too: only the matchmaker's certificate.
-    generateClientTLS: false
-    # So the chart creates none of the three Secrets, and they're made by hand
-    # from ~/.ground-trace/allocator/ - private keys never belong in a values
-    # file, since everything in one gets deployed and stored. Upgrade with
-    # this first, then create them: until then the existing ones are Helm's,
-    # and this upgrade deletes them.
-    #
-    #   allocator-tls        tls.crt, tls.key  <- server.crt, server.key
-    #   allocator-tls-ca     tls-ca.crt        <- ca.crt
-    #   allocator-client-ca  client-ca.crt     <- client.crt
-    #
-    # Every key in allocator-client-ca must end in .crt. Anything else is
-    # skipped without a word, and then every client is refused.
-    disableSecretCreation: true
+    # Reached at 10.0.0.55:443 through k3s's ServiceLB - the chart's default
+    # LoadBalancer Service type. The certificate in allocator-tls names that
+    # IP (see values-certs.yaml).
