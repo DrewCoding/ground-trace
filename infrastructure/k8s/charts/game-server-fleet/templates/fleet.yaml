@@ -1,0 +1,53 @@
+# The warm pool of Unity game servers - what the matchmaker allocates from
+# once ORCHESTRATOR=agones.
+#
+# Each server boots, binds its port and calls SDK.Ready(), then waits in the
+# pool. Once its match empties it calls SDK.Shutdown(), and the Fleet replaces
+# it with a fresh one - never a restart in place, so no match inherits
+# another's state. Changing the template (a new image.tag) rolls out a new
+# GameServerSet: Ready servers are replaced, Allocated ones are left to finish
+# their match.
+apiVersion: agones.dev/v1
+kind: Fleet
+metadata:
+  name: {{ .Values.name }}
+spec:
+  # No replicas, on purpose. The FleetAutoscaler sets it to keep its buffer,
+  # and a value here would be re-applied by every helm upgrade, resetting the
+  # pool size mid-game. Left out, Helm never touches it.
+  template:
+    spec:
+      ports:
+      - name: default
+        portPolicy: Dynamic
+        containerPort: {{ .Values.port }}
+        protocol: UDP
+      health:
+        initialDelaySeconds: {{ .Values.health.initialDelaySeconds }}
+      template:
+        spec:
+          containers:
+          - name: game-server
+            image: "{{ .Values.image.repository }}:{{ required "image.tag is required - one per build, never latest" .Values.image.tag }}"
+            imagePullPolicy: {{ .Values.image.pullPolicy }}
+            env:
+            # The switch for AgonesLifecycle. Without it the server never
+            # calls Ready(), sits in Scheduled, and is deleted as Unhealthy
+            # once the health check's grace period runs out.
+            - name: ORCHESTRATOR
+              value: "agones"
+            # Quoted: env values must be strings, and a bare number is a YAML
+            # integer the API server rejects.
+            - name: EMPTY_SHUTDOWN_SECONDS
+              value: {{ .Values.emptyShutdownSeconds | quote }}
+            {{- if .Values.appArmorUnconfined }}
+            # Without this the server exits 139 within a second of starting.
+            # Mono's garbage collector pauses its own threads with SIGPWR, and
+            # on the k3s/Ubuntu 26.04 host AppArmor denies it (kernel log:
+            # apparmor="DENIED" operation="signal" signal=pwr) - "pthread_kill
+            # failed at suspend" in Unity's log. Off by default: EKS nodes
+            # don't run AppArmor.
+            securityContext:
+              appArmorProfile:
+                type: Unconfined
+            {{- end }}

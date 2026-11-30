@@ -1,0 +1,16 @@
+# Keeps bufferSize servers Ready no matter how many are allocated, by owning
+# the Fleet's replicas. When a match is allocated the Ready count drops below
+# the buffer and this scales the Fleet up; when matches end it scales back
+# down - but never removes an Allocated server to do it.
+apiVersion: autoscaling.agones.dev/v1
+kind: FleetAutoscaler
+metadata:
+  name: {{ .Values.name }}-autoscaler
+spec:
+  fleetName: {{ .Values.name }}
+  policy:
+    type: Buffer
+    buffer:
+      bufferSize: {{ .Values.autoscaler.bufferSize }}
+      minReplicas: {{ .Values.autoscaler.minReplicas }}
+      maxReplicas: {{ .Values.autoscaler.maxReplicas }}

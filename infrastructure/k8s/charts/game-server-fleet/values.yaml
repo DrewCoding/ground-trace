@@ -1,0 +1,45 @@
+# Defaults shared by every environment. values-local.yaml (k3s) - and later
+# values-eks.yaml - hold only what differs.
+
+# Not just a label: mm/backends/agones.py allocates with the selector
+# agones.dev/fleet=<AGONES_FLEET>, whose default is this name. Rename it and
+# every allocation comes back UnAllocated.
+name: ground-trace
+
+image:
+  repository: game-server
+  # Required, and different for every build - changing it is what a deploy
+  # is. Left empty here so a deploy that forgets it fails at render time
+  # instead of trying to run "game-server:".
+  tag: ""
+  pullPolicy: IfNotPresent
+
+# What the Unity server listens on inside its container. Each GameServer is
+# reached on its own host port from Agones' 7000-8000 range, which the
+# allocator returns and agones.py stores on the session row.
+port: 7777
+
+health:
+  # Agones expects the first health ping 5s after start. A Unity server is
+  # still loading then, and would be marked Unhealthy and deleted before it
+  # ever became Ready.
+  initialDelaySeconds: 30
+
+# How long an allocated server waits for its first player, and how long it
+# lingers once its match empties. Counted from allocation, not boot -
+# AgonesLifecycle arms the timer then - so Ready servers wait indefinitely.
+emptyShutdownSeconds: 60
+
+# Only for hosts whose AppArmor kills the Unity server (see templates/fleet.yaml).
+appArmorUnconfined: false
+
+autoscaler:
+  # Ready servers kept waiting at all times, however many are allocated. This
+  # is what makes "no cold start" true: a fixed replica count runs dry after
+  # that many matches.
+  bufferSize: 1
+  minReplicas: 1
+  # The ceiling on servers at once - on a single local box, also the ceiling
+  # on memory. Allocations beyond it come back UnAllocated, which agones.py
+  # reports as WarmPoolExhausted and retries on the player's next poll.
+  maxReplicas: 3

@@ -1,0 +1,14 @@
+# The local k3s cluster. Only what differs from values.yaml.
+#
+#   helm install game-server-fleet infrastructure/k8s/charts/game-server-fleet \
+#     -f infrastructure/k8s/charts/game-server-fleet/values-local.yaml
+
+image:
+  # Imported by hand (docker save | sudo k3s ctr images import -), so it
+  # exists nowhere to pull from. Never turns a missed import into an obvious
+  # ErrImageNeverPull rather than a failed pull from Docker Hub.
+  tag: dev2
+  pullPolicy: Never
+
+# This host's AppArmor kills the Unity server within a second of starting.
+appArmorUnconfined: true

@@ -1,0 +1,7 @@
+apiVersion: v2
+name: game-server-fleet
+description: The ground-trace warm pool - a Fleet of Unity game servers and the FleetAutoscaler that keeps some Ready.
+type: application
+# The chart's own version, bumped when the templates change. Which game build
+# runs is not this - that's image.tag, set per deploy.
+version: 0.1.0
