@@ -33,6 +33,21 @@ emptyShutdownSeconds: 60
 # Only for hosts whose AppArmor kills the Unity server (see templates/fleet.yaml).
 appArmorUnconfined: false
 
+# Where SessionHeartbeat reports once a server is allocated. Each report
+# replaces the session row's placeholder "allocated" status with the real one
+# and the player count, and only then does find_joinable_session offer the
+# server for backfill - without heartbeats, a match with a free slot is never
+# refilled. Empty url: no heartbeats, the server plays on regardless.
+matchmaker:
+  url: ""
+  # The API key comes from a Secret created outside the chart, never from a
+  # value: everything in a values file lands in git, and from Module 5 on,
+  # whatever is in git gets deployed. Create it once per cluster:
+  #   kubectl create secret generic matchmaker-key --from-literal=key=<API key>
+  keySecret:
+    name: matchmaker-key
+    key: key
+
 autoscaler:
   # Ready servers kept waiting at all times, however many are allocated. This
   # is what makes "no cold start" true: a fixed replica count runs dry after

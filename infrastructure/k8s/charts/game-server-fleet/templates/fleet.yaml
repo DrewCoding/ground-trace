@@ -40,6 +40,23 @@ spec:
             # integer the API server rejects.
             - name: EMPTY_SHUTDOWN_SECONDS
               value: {{ .Values.emptyShutdownSeconds | quote }}
+            {{- if .Values.matchmaker.url }}
+            # SessionHeartbeat needs both, or it logs "No matchmaker
+            # environment present" once and stays quiet. No SESSION_ID: under
+            # Agones it waits for allocation and reports under the
+            # GameServer's name, which is what agones.py named the row.
+            - name: MATCHMAKER_URL
+              value: {{ .Values.matchmaker.url | quote }}
+            # Read from the Secret when the container starts, so the key never
+            # appears in the Fleet object, the chart, or helm get values. A
+            # missing Secret stops the Pod in CreateContainerConfigError
+            # rather than starting a server that can't report.
+            - name: MATCHMAKER_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.matchmaker.keySecret.name }}
+                  key: {{ .Values.matchmaker.keySecret.key }}
+            {{- end }}
             {{- if .Values.appArmorUnconfined }}
             # Without this the server exits 139 within a second of starting.
             # Mono's garbage collector pauses its own threads with SIGPWR, and

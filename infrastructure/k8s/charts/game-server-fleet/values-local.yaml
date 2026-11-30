@@ -12,3 +12,9 @@ image:
 
 # This host's AppArmor kills the Unity server within a second of starting.
 appArmorUnconfined: true
+
+matchmaker:
+  # serve_local.py on the node, started with --host 0.0.0.0. The node's LAN
+  # address, not 127.0.0.1: inside a Pod that's the Pod itself. The key
+  # Secret holds serve_local's --api-key (local-dev-key by default).
+  url: http://10.0.0.55:8080
