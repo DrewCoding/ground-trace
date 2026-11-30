@@ -1,0 +1,54 @@
+# Agones' webhook certificate, pinned instead of generated - layered on top
+# of the per-cluster values file (values-local.yaml now, values-eks.yaml in
+# Module 7) by the Argo CD Application.
+#
+# Left to itself the chart invents a new certificate every time it renders:
+# into the agones-cert Secret, which the controller loads only at startup,
+# and its CA into every webhook's caBundle. Helm gets away with that because
+# each upgrade also restarts the controller. Argo CD re-renders every few
+# minutes and restarts nothing, so the app would never be in sync, and each
+# sync would point the caBundles at a CA the running controller never loaded
+# - after which the API server refuses to save any GameServer or Fleet,
+# because it can't verify the webhook it has to call first.
+#
+# So nothing is generated. The public half of the pair in
+# ~/.ground-trace/webhook/ is below; the private key never enters git and is
+# a Secret made by hand:
+#
+#   kubectl create secret generic agones-cert -n agones-system \
+#     --from-file=server.crt=$HOME/.ground-trace/webhook/server.crt \
+#     --from-file=server.key=$HOME/.ground-trace/webhook/server.key
+#   kubectl rollout restart deploy/agones-controller deploy/agones-extensions -n agones-system
+#
+# Self-signed, naming only the in-cluster Service, so the same pair works on
+# any cluster. Valid until 2031-10-27. Replace the key and this certificate
+# together, or the webhooks stop trusting the controller.
+agones:
+  controller:
+    generateTLS: false
+    # The hand-made agones-cert Secret above, rather than one from the chart.
+    disableSecret: true
+    # Becomes the caBundle of every Agones webhook and the allocation
+    # APIService: what the API server trusts when it calls the controller.
+    tlsCert: |
+      -----BEGIN CERTIFICATE-----
+      MIICPjCCAeOgAwIBAgIUFlsOv4FjK8zSiqjS+h8VVBbOecEwCgYIKoZIzj0EAwIw
+      JDEiMCAGA1UEAwwZYWdvbmVzLWNvbnRyb2xsZXItc2VydmljZTAeFw0yNjEwMjgy
+      MzA2MjNaFw0zMTEwMjcyMzA2MjNaMCQxIjAgBgNVBAMMGWFnb25lcy1jb250cm9s
+      bGVyLXNlcnZpY2UwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAARwMCwaLX4XLDo7
+      gY65LOR1qd0U8+AU/CLLsKj03KN5t7JPNWPo8uqE6bjDC67HyWTXjCM5qloqqz/M
+      UnRJUjNEo4HyMIHvMB0GA1UdDgQWBBTFhhNL8Wwn6tkZQchmA8eSdnz/xTAfBgNV
+      HSMEGDAWgBTFhhNL8Wwn6tkZQchmA8eSdnz/xTB6BgNVHREEczBxghlhZ29uZXMt
+      Y29udHJvbGxlci1zZXJ2aWNlgidhZ29uZXMtY29udHJvbGxlci1zZXJ2aWNlLmFn
+      b25lcy1zeXN0ZW2CK2Fnb25lcy1jb250cm9sbGVyLXNlcnZpY2UuYWdvbmVzLXN5
+      c3RlbS5zdmMwDAYDVR0TAQH/BAIwADAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAww
+      CgYIKwYBBQUHAwEwCgYIKoZIzj0EAwIDSQAwRgIhAN7hUCWV37EYJ3sP2k0kCUx8
+      TbSQzd01SqtfwmfUrULnAiEA81TEzYq7DvCngST8Wacs4MH5VO/TTXeP0z69Wnkj
+      rHQ=
+      -----END CERTIFICATE-----
+
+  extensions:
+    # The extensions serve the same certificate from the same Secret. Off for
+    # the same reason: nothing here may change from one render to the next.
+    generateTLS: false
+    disableSecret: true
