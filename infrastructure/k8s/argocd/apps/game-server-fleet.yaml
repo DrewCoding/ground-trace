@@ -1,0 +1,47 @@
+# Deploys the game-server-fleet chart from main, and keeps the cluster
+# matching it (Module 5b). From here on a commit is the only way to change the
+# Fleet: Argo CD applies what's pushed, and undoes what isn't.
+#
+# Argo CD reads GitHub, not this checkout - an unpushed commit doesn't exist
+# as far as it's concerned. It polls about every 3 minutes; Refresh in the UI
+# checks immediately.
+#
+# Taking over from the hand-installed Helm release: Argo CD renders the same
+# objects under the same names and adopts them, so no server restarts. Then
+# drop only Helm's record of the release, never `helm uninstall` - that
+# deletes every object the release made, including the Fleet just adopted:
+#   kubectl delete secret -n default -l owner=helm,name=game-server-fleet
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: game-server-fleet
+  # Where Argo CD looks for Applications, not where this one deploys to.
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/DrewCoding/ground-trace.git
+    targetRevision: main
+    # A Chart.yaml here, so Argo CD renders it with Helm itself - the same
+    # output as `helm template`, but nothing is recorded as a Helm release:
+    # `helm list` won't show it, and Argo CD, not helm rollback, is how a
+    # change is undone (revert the commit).
+    path: infrastructure/k8s/charts/game-server-fleet
+    helm:
+      # Relative to path. values.yaml is always applied first, as with helm.
+      valueFiles:
+      - values-local.yaml
+  destination:
+    # This cluster - the one Argo CD itself runs in.
+    server: https://kubernetes.default.svc
+    namespace: default
+  syncPolicy:
+    automated:
+      # A resource removed from the chart is deleted from the cluster, rather
+      # than left running with nothing describing it.
+      prune: true
+      # A hand edit (kubectl patch, scale, edit) is reverted within seconds.
+      # Fleet replicas are safe from this only because the chart doesn't set
+      # them: Argo CD compares the fields git declares, and that one belongs
+      # to the FleetAutoscaler.
+      selfHeal: true
