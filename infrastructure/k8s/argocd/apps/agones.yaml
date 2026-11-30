@@ -1,0 +1,55 @@
+# Deploys Agones itself from its Helm repository, with our values from git
+# (Module 5c). Upgrading Agones becomes a commit: bump targetRevision below.
+#
+# Two sources: the chart comes from Agones' repository, the values files from
+# ours. `ref: values` names the git source, and $values/... reads files from
+# it - a chart can only read value files from its own source otherwise.
+#
+# Taking over from the hand-installed Helm release, as with the Fleet:
+# Argo CD adopts the existing objects, then drop only Helm's record:
+#   kubectl delete secret -n agones-system -l owner=helm,name=agones
+# Never `helm uninstall agones`. It deletes everything the chart made, CRDs
+# included, and deleting a CRD deletes every object of its kind - every
+# GameServer and Fleet in the cluster, at once.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: agones
+  namespace: argocd
+spec:
+  project: default
+  sources:
+  - repoURL: https://agones.dev/chart/stable
+    chart: agones
+    # Pinned. A new Agones version is a deliberate commit, checked against
+    # the Kubernetes versions it supports - never a surprise on the next sync.
+    targetRevision: 1.62.0
+    helm:
+      # The name the hand install used, so every object and label renders
+      # identically and Argo CD adopts them instead of creating duplicates.
+      releaseName: agones
+      # Later files win. values-certs.yaml pins the webhook certificate,
+      # without which this app could never stay in sync.
+      valueFiles:
+      - $values/infrastructure/k8s/agones/values-local.yaml
+      - $values/infrastructure/k8s/agones/values-certs.yaml
+  - repoURL: https://github.com/DrewCoding/ground-trace.git
+    targetRevision: main
+    ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: agones-system
+  syncPolicy:
+    automated:
+      # Hand edits are reverted, as for the Fleet.
+      selfHeal: true
+      # Unlike the Fleet. If a chart version ever stops shipping one of the
+      # CRDs, pruning would delete it, and every object of that kind with it.
+      # For the platform everything else runs on, a leftover resource is the
+      # safer mistake - remove one deliberately when it really is obsolete.
+      prune: false
+    syncOptions:
+    # The CRDs are too large for client-side apply, which copies the whole
+    # object into a last-applied-configuration annotation capped at 256KB -
+    # the same reason the hand install in Module 2 needed --server-side.
+    - ServerSideApply=true
