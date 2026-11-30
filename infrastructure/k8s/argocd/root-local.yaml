@@ -1,0 +1,41 @@
+# The root of the local cluster (Module 5d): one Application whose job is to
+# deploy the other Applications - every file in argocd/apps/. Adding,
+# changing or removing an app is then a commit, like everything else.
+#
+# The only manifest ever applied by hand, once per cluster, after Argo CD
+# itself is installed:
+#   kubectl apply -f infrastructure/k8s/argocd/root-local.yaml
+#
+# Kept beside apps/, not in it. Inside, it would manage itself, and a bad
+# commit to this file could delete the root - and with it Argo CD's view of
+# everything else.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: root-local
+  namespace: argocd
+  # No resources-finalizer, on purpose: deleting the root leaves its child
+  # Applications in place rather than deleting them.
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/DrewCoding/ground-trace.git
+    targetRevision: main
+    # No Chart.yaml here, so Argo CD applies the folder's YAML as it is.
+    path: infrastructure/k8s/argocd/apps
+  destination:
+    server: https://kubernetes.default.svc
+    # Where Application objects live, not where the apps deploy to - each
+    # child names its own destination.
+    namespace: argocd
+  syncPolicy:
+    automated:
+      # A child Application deleted or edited by hand comes back as git
+      # describes it.
+      selfHeal: true
+      # A file removed from apps/ removes its Application. That is safe only
+      # because no child carries the resources-finalizer: without it,
+      # deleting an Application orphans what it deployed instead of deleting
+      # it. Never add that finalizer to agones.yaml - removing an app's file
+      # would then delete Agones, its CRDs, and every GameServer with them.
+      prune: true
