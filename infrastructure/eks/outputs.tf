@@ -1,5 +1,15 @@
-# For now these only prove the lookups in data.tf found the right things.
-# Later steps add the cluster's name and endpoint.
+# Connect kubectl with:
+#   aws eks update-kubeconfig --name $(terraform output -raw cluster_name) \
+#     --region us-west-1 --alias eks
+output "cluster_name" {
+  value = aws_eks_cluster.main.name
+}
+
+output "cluster_endpoint" {
+  value = aws_eks_cluster.main.endpoint
+}
+
+# The lookups from data.tf, kept as a quick check they found the right things.
 
 output "vpc_id" {
   value = data.aws_vpc.main.id
