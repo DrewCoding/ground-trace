@@ -1,0 +1,31 @@
+# The root of the session EKS cluster (Module 7d): deploys every Application
+# in argocd/apps-eks/, exactly as root-local does for apps/ on k3s.
+#
+# The only manifest applied by hand on EKS, once per session, after Argo CD
+# is installed and the Secrets exist:
+#   kubectl --context eks apply -f infrastructure/k8s/argocd/root-eks.yaml
+#
+# Kept beside apps-eks/, not in it, for the same reason as root-local: inside,
+# it would manage itself, and a bad commit could delete the root.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: root-eks
+  namespace: argocd
+  # No resources-finalizer: deleting the root leaves the child Applications.
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/DrewCoding/ground-trace.git
+    targetRevision: main
+    path: infrastructure/k8s/argocd/apps-eks
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      selfHeal: true
+      # Safe for the same reason as root-local: no child carries the
+      # resources-finalizer, so removing a file orphans what its app deployed
+      # rather than deleting it. Never add that finalizer to agones.yaml.
+      prune: true

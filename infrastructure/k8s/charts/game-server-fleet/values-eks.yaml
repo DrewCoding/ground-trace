@@ -1,0 +1,22 @@
+# The session EKS cluster. Only what differs from values.yaml; applied by
+# argocd/apps-eks/game-server-fleet.yaml.
+
+image:
+  # Pulled from ECR with the node's IAM role - no pull Secret. The tag must be
+  # one pushed with scripts/push-image.sh, and is the same build Fargate's
+  # game_server_image_tag pins.
+  repository: 970208041269.dkr.ecr.us-west-1.amazonaws.com/ground-trace-game-server
+  tag: dev2
+  # Tags are immutable in ECR, so the node never needs to re-check one it
+  # already has.
+  pullPolicy: IfNotPresent
+
+# No appArmorUnconfined: EKS nodes (Amazon Linux 2023) don't run AppArmor, so
+# the k3s host's crash can't happen here, and values.yaml's false stands.
+
+matchmaker:
+  # The deployed matchmaker, behind API Gateway - the same one the game
+  # client talks to (terraform output matchmaker_api_url, in
+  # infrastructure/aws/). The matchmaker-key Secret on this cluster must hold
+  # the Lambda's real API_KEY, not serve_local's local-dev-key.
+  url: https://u26foilr7c.execute-api.us-west-1.amazonaws.com/

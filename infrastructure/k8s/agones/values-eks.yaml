@@ -1,0 +1,43 @@
+# Agones on the session EKS cluster (Module 7). Only what differs from the
+# chart's defaults; layered under values-certs.yaml by argocd/apps-eks/agones.yaml.
+agones:
+  ping:
+    # One region - nothing to measure latency between.
+    install: false
+
+  crds:
+    # Same as local: removing Agones must be deliberate, never a side effect
+    # of deleting an Argo CD Application. On EKS the whole cluster is
+    # destroyed at the end of a session anyway; this only matters within one.
+    cleanupOnDelete: false
+
+  # One of each - there's one node, so a second replica would share its fate.
+  # Same trade-off as local: the webhooks go dark for a few seconds while the
+  # controller restarts.
+  controller:
+    replicas: 1
+  extensions:
+    replicas: 1
+
+  allocator:
+    replicas: 1
+    service:
+      # On the node itself, not behind a load balancer. With one node a load
+      # balancer adds nothing but ~$0.03/hour and the AWS Load Balancer
+      # Controller to install. The matchmaker dials
+      #   https://<node public DNS>:30443
+      # which the allocator-tls certificate matches through its
+      # *.us-west-1.compute.amazonaws.com SAN (values-certs.yaml), whatever
+      # node a session gets. The node's security group opens 30443 to
+      # everyone, since Lambda has no fixed address - mutual TLS is the gate:
+      # without the matchmaker's client certificate the handshake is refused.
+      serviceType: NodePort
+      http:
+        # Fixed, so the address is predictable (and the security group can
+        # name it). From Kubernetes' NodePort range, 30000-32767.
+        nodePort: 30443
+      grpc:
+        # The matchmaker speaks REST only (agones.py, standard library, no
+        # gRPC dependency). Off rather than a second NodePort onto the same
+        # container port.
+        enabled: false
