@@ -9,6 +9,10 @@ output "cluster_endpoint" {
   value = aws_eks_cluster.main.endpoint
 }
 
+output "node_group_name" {
+  value = aws_eks_node_group.main.node_group_name
+}
+
 # The lookups from data.tf, kept as a quick check they found the right things.
 
 output "vpc_id" {
