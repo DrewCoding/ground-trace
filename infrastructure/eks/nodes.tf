@@ -84,7 +84,7 @@ resource "aws_iam_role_policy" "node_ecr_pull" {
 # What players reach game servers on: each GameServer's host port, from
 # Agones' 7000-8000 range, straight to the node's public IP - the same
 # control-plane/data-plane split as Fargate, no load balancer in the path.
-# The allocator's port is added with its load balancer (Module 7d).
+# Plus the allocator's NodePort, which the matchmaker Lambda calls.
 #
 # No egress rule, and that's fine: Terraform strips the default allow-all
 # egress from groups it creates, but a node's security groups combine, and
@@ -103,6 +103,20 @@ resource "aws_vpc_security_group_ingress_rule" "game_udp" {
   ip_protocol       = "udp"
   from_port         = 7000
   to_port           = 8000
+  cidr_ipv4         = "0.0.0.0/0"
+}
+
+# The Agones allocator, on the node itself (k8s/agones/values-eks.yaml) - no
+# load balancer. Open to everyone because the matchmaker runs in Lambda, which
+# has no fixed address to allow. Mutual TLS is the real gate: a client
+# without the matchmaker's certificate is refused during the handshake,
+# before a byte of HTTP is read.
+resource "aws_vpc_security_group_ingress_rule" "allocator" {
+  security_group_id = aws_security_group.game_servers.id
+  description       = "Agones allocator NodePort (mTLS)"
+  ip_protocol       = "tcp"
+  from_port         = 30443
+  to_port           = 30443
   cidr_ipv4         = "0.0.0.0/0"
 }
 
