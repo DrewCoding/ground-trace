@@ -145,6 +145,19 @@ printf '%s' "$KEY" | kubectl_eks create secret generic matchmaker-key -n default
 unset KEY
 info "default: matchmaker-key (the Lambda's API_KEY)"
 
+# What the servers verify join tokens with. It has to be the very value the
+# Lambda signs with - Terraform generates it (random_password.join_token) -
+# or every matched player is refused at the server.
+SECRET="$(aws lambda get-function-configuration --function-name "$LAMBDA" \
+  --query 'Environment.Variables.JOIN_TOKEN_SECRET' --output text)"
+if [ -z "$SECRET" ] || [ "$SECRET" = "None" ]; then
+  die "Couldn't read JOIN_TOKEN_SECRET from $LAMBDA - is the player-auth change deployed?"
+fi
+printf '%s' "$SECRET" | kubectl_eks create secret generic join-token-secret -n default \
+  --from-file=secret=/dev/stdin --dry-run=client -o yaml | kubectl_eks apply -f - >/dev/null
+unset SECRET
+info "default: join-token-secret (the Lambda's JOIN_TOKEN_SECRET)"
+
 # --- 5. Hand the cluster to Argo CD --------------------------------------------
 step "root-eks"
 kubectl_eks apply -f "$ROOT/infrastructure/k8s/argocd/root-eks.yaml" >/dev/null

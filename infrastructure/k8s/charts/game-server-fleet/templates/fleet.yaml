@@ -57,6 +57,17 @@ spec:
                   name: {{ .Values.matchmaker.keySecret.name }}
                   key: {{ .Values.matchmaker.keySecret.key }}
             {{- end }}
+            # The key MatchManager.ApprovalCheck verifies join tokens with -
+            # the matchmaker signs one per matched player (mm/jointoken.py).
+            # Without it the server admits anyone who reaches its host port,
+            # signed in or not, so it isn't optional: a missing Secret stops
+            # the Pod in CreateContainerConfigError instead of starting a
+            # server that lets everyone in.
+            - name: JOIN_TOKEN_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.joinToken.secret.name }}
+                  key: {{ .Values.joinToken.secret.key }}
             {{- if .Values.appArmorUnconfined }}
             # Without this the server exits 139 within a second of starting.
             # Mono's garbage collector pauses its own threads with SIGPWR, and

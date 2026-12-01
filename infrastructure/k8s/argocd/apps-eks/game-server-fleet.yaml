@@ -5,8 +5,10 @@
 # Argo CD reads GitHub, not this checkout - an unpushed commit doesn't exist
 # as far as it's concerned.
 #
-# Needs the matchmaker-key Secret in default first, holding the Lambda's real
-# API_KEY. Without it every game server stops in CreateContainerConfigError.
+# Needs two Secrets in default first, both copied from the Lambda's
+# environment by scripts/eks-up.sh: matchmaker-key (API_KEY) and
+# join-token-secret (JOIN_TOKEN_SECRET). Without either, every game server
+# stops in CreateContainerConfigError.
 # Until Agones is up the Fleet can't be created at all (its CRD doesn't exist
 # yet). Argo CD retries a failed sync only five times, a few minutes in all,
 # then waits for a new commit - scripts/eks-up.sh starts another sync if it

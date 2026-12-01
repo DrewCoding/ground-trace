@@ -18,3 +18,7 @@ matchmaker:
   # address, not 127.0.0.1: inside a Pod that's the Pod itself. The key
   # Secret holds serve_local's --api-key (local-dev-key by default).
   url: http://10.0.0.55:8080
+
+# joinToken keeps values.yaml's Secret name. Here it holds serve_local's
+# --join-token-secret (local-join-token-secret by default), or every player
+# serve_local matches is refused at the server.
