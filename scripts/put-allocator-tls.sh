@@ -23,15 +23,26 @@ for f in "$ALLOCATOR/ca.crt" "$ALLOCATOR/client.crt" "$ALLOCATOR/client.key"; do
   fi
 done
 
-# The request goes in on stdin rather than as --value: arguments are visible
-# to every user on the machine through ps, and this one holds a private key.
+# The request goes in through a file rather than as --value: arguments are
+# visible to every user on the machine through ps, and this one holds a
+# private key. Not through a pipe either: AWS CLI 2.37 rejects
+# file:///dev/stdin with "Invalid JSON received" even for a bare {}.
+#
+# mktemp makes the file 0600, and /dev/shm is RAM-backed where it exists, so
+# the key never reaches a disk. The trap removes it however the script ends.
+TMPDIR_FOR_KEY=/tmp
+[ -d /dev/shm ] && [ -w /dev/shm ] && TMPDIR_FOR_KEY=/dev/shm
+REQUEST="$(mktemp -p "$TMPDIR_FOR_KEY" put-allocator-tls.XXXXXX)"
+trap 'rm -f "$REQUEST"' EXIT
+
 jq -n \
   --arg name "$PARAMETER" \
   --rawfile ca "$ALLOCATOR/ca.crt" \
   --rawfile cert "$ALLOCATOR/client.crt" \
   --rawfile key "$ALLOCATOR/client.key" \
   '{Name: $name, Type: "SecureString", Overwrite: true,
-    Value: ({ca: $ca, cert: $cert, key: $key} | tojson)}' |
-  aws ssm put-parameter --region "$REGION" --cli-input-json file:///dev/stdin >/dev/null
+    Value: ({ca: $ca, cert: $cert, key: $key} | tojson)}' > "$REQUEST"
+
+aws ssm put-parameter --region "$REGION" --cli-input-json "file://$REQUEST" >/dev/null
 
 echo "Uploaded $PARAMETER ($REGION)."
