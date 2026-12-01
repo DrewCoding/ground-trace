@@ -74,6 +74,8 @@ Scripts, from the repo root:
 bash scripts/run-server.sh            # launch a Fargate game server by hand, bypassing matchmaking
 bash scripts/create-operator.sh       # create a dashboard login in Cognito
 bash scripts/put-allocator-tls.sh     # upload Agones allocator certs to SSM (before orchestrator = agones)
+bash scripts/eks-up.sh [--agones]     # session EKS cluster + Agones + warm pool; --agones also switches the matchmaker
+bash scripts/eks-down.sh              # matchmaker back to Fargate, then destroy the cluster (~$0.18/hour while up)
 ```
 
 The Lambda has no runtime dependencies beyond boto3, which the Python 3.13

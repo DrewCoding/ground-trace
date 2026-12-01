@@ -9,7 +9,11 @@
 # Before root-eks applies this, agones-system must already hold agones-cert
 # and the three allocator Secrets (values-certs.yaml lists them, with
 # server-eks.crt as the server certificate). Without them the controller and
-# allocator pods wait in ContainerCreating until they appear.
+# allocator pods wait in ContainerCreating until they appear. The namespace
+# itself must exist too: this app doesn't create it, and a sync that fails on
+# a missing namespace is retried five times and then abandoned - automated
+# sync won't try the same revision again. scripts/eks-up.sh creates both
+# first.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:

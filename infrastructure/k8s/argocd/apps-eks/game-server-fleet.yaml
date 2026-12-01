@@ -8,7 +8,9 @@
 # Needs the matchmaker-key Secret in default first, holding the Lambda's real
 # API_KEY. Without it every game server stops in CreateContainerConfigError.
 # Until Agones is up the Fleet can't be created at all (its CRD doesn't exist
-# yet); Argo CD retries, so the order sorts itself out within a few minutes.
+# yet). Argo CD retries a failed sync only five times, a few minutes in all,
+# then waits for a new commit - scripts/eks-up.sh starts another sync if it
+# gives up.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
