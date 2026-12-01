@@ -48,6 +48,19 @@ matchmaker:
     name: matchmaker-key
     key: key
 
+# What players must present to get in. Matched players receive a join token
+# signed with this secret, and the server refuses connections without one -
+# the address and port alone are no longer a way in. Must hold exactly what
+# the matchmaker signs with: on EKS the Lambda's JOIN_TOKEN_SECRET
+# (scripts/eks-up.sh copies it across), locally serve_local.py's
+# --join-token-secret. A Secret created outside the chart, like the key:
+#   printf '%s' <secret> | kubectl create secret generic join-token-secret \
+#     --from-file=secret=/dev/stdin
+joinToken:
+  secret:
+    name: join-token-secret
+    key: secret
+
 autoscaler:
   # Ready servers kept waiting at all times, however many are allocated. This
   # is what makes "no cold start" true: a fixed replica count runs dry after

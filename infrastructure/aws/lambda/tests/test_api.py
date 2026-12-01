@@ -13,6 +13,8 @@ from conftest import (
 
 
 def test_session_routes_reject_requests_without_the_api_key():
+    put_session("s1")
+
     for key in (None, "wrong"):
         status, _ = call("POST", "/sessions/s1/heartbeat", body = {}, key = key,
                          params = {"sessionId": "s1"})
