@@ -59,6 +59,42 @@ def test_session_row_is_tagged_and_not_joinable(agones):
     assert session["publicIp"] == ALLOCATED_IP
 
 
+def test_eks_players_get_the_nodes_ip_not_its_dns_name(agones):
+    # The reply the EKS allocator really sent (trimmed): address is the
+    # node's public DNS name, which the game client can't parse.
+    agones.address = "ec2-13-57-31-86.us-west-1.compute.amazonaws.com"
+    agones.addresses = [
+        {"type": "InternalIP", "address": "10.0.2.247"},
+        {"type": "ExternalIP", "address": "13.57.31.86"},
+        {"type": "InternalDNS", "address": "ip-10-0-2-247.us-west-1.compute.internal"},
+        {"type": "Hostname", "address": "ip-10-0-2-247.us-west-1.compute.internal"},
+        {"type": "ExternalDNS", "address": "ec2-13-57-31-86.us-west-1.compute.amazonaws.com"},
+        {"type": "PodIP", "address": "10.0.2.66"},
+    ]
+    _, a = join()
+    join()
+
+    _, body = poll(a["ticketId"])
+
+    assert body["status"] == "matched"
+    assert body["ip"] == "13.57.31.86"
+
+
+def test_a_node_without_an_external_ip_keeps_its_address(agones):
+    # k3s: no ExternalIP or ExternalDNS, so address is the node's LAN IP and
+    # is what players on that network connect to.
+    agones.addresses = [
+        {"type": "InternalIP", "address": ALLOCATED_IP},
+        {"type": "Hostname", "address": "andrew-ms-7a12"},
+    ]
+    _, a = join()
+    join()
+
+    _, body = poll(a["ticketId"])
+
+    assert body["ip"] == ALLOCATED_IP
+
+
 def test_fargate_rows_are_tagged_too(ecs):
     _, a = join()
     join()

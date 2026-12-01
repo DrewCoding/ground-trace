@@ -174,6 +174,10 @@ class FakeAllocator:
         self.status = 200
         self.raise_error = None
         self.next_port = 7000
+        # The node's address list, as Agones reports it. None leaves the key
+        # out, like the minimal replies most tests use.
+        self.address = ALLOCATED_IP
+        self.addresses = None
 
     def allocate(self, request):
         if self.raise_error:
@@ -189,12 +193,15 @@ class FakeAllocator:
             return self.status, {"message": "allocator broke"}
 
         self.next_port += 1
-        return 200, {
+        body = {
             "gameServerName": f"ground-trace-abc12-gs{len(self.requests)}",
-            "address": ALLOCATED_IP,
+            "address": self.address,
             "ports": [{"name": "default", "port": self.next_port}],
             "nodeName": "node-1",
         }
+        if self.addresses is not None:
+            body["addresses"] = self.addresses
+        return 200, body
 
 
 @pytest.fixture

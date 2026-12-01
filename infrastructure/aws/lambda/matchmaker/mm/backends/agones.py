@@ -183,7 +183,7 @@ def provision():
         "expiresAt": now + config.SESSION_EXPIRY_SECONDS,
         "playerCount": 0,
         "maxPlayers": config.PLAYERS_PER_MATCH,
-        "publicIp": body["address"],
+        "publicIp": _public_ip(body),
         # A dynamic host port from the Fleet's range, not the container's 7777.
         "port": int(body["ports"][0]["port"]),
     })
@@ -194,6 +194,23 @@ def provision():
                         sessionId = session_id)
 
     return session_id
+
+
+def _public_ip(body):
+    # Not body["address"] alone. Agones fills that with the node's best
+    # address, and prefers ExternalDNS when the node has one - which every
+    # EKS node does. The first EKS allocation came back as
+    # "ec2-13-57-31-86.us-west-1.compute.amazonaws.com", and the game client
+    # (Unity Transport 1.5) only parses IP literals, so a matched player
+    # would be handed a server it can't connect to. The ExternalIP entry in
+    # addresses is the same node as a number.
+    #
+    # k3s nodes have no ExternalIP or ExternalDNS, so address is already the
+    # node's IP there and the fallback keeps it.
+    for entry in body.get("addresses") or []:
+        if entry.get("type") == "ExternalIP":
+            return entry["address"]
+    return body["address"]
 
 
 def resolve_address(session):
