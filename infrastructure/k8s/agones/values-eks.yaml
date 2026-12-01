@@ -16,8 +16,20 @@ agones:
   # controller restarts.
   controller:
     replicas: 1
+    # The chart turns this into the pod's ephemeral-storage request (plus
+    # 100Mi). The default 10000 asks for ~10GiB each for controller and
+    # extensions; the node's 20GB disk has ~17GiB allocatable, so the second
+    # one sat Pending on "Insufficient ephemeral-storage" and no GameServer
+    # was ever created. 1GB of logs is plenty for a cluster destroyed after a
+    # few hours. The chart sizes extensions' request from this controller
+    # value too, not from its own.
+    persistentLogsSizeLimitMB: 1000
   extensions:
     replicas: 1
+    # Its own log cap (LOG_SIZE_LIMIT_MB). Kept equal to the controller's,
+    # since that's what its storage request is sized from: larger, and its
+    # logs could outgrow the request and get the pod evicted.
+    persistentLogsSizeLimitMB: 1000
 
   allocator:
     replicas: 1
